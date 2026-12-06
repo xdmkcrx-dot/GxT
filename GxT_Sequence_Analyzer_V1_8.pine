@@ -256,8 +256,8 @@ if highLevelActive and not na(lastSwingHighLine)
 if lowLevelActive and not na(lastSwingLowLine)
     line.set_x2(lastSwingLowLine, bar_index)
 
-bool sweptSwingHigh = highLevelActive and not na(lastSwingHigh) and high > lastSwingHigh and close < lastSwingHigh and barstate.isconfirmed
-bool sweptSwingLow = lowLevelActive and not na(lastSwingLow) and low < lastSwingLow and close > lastSwingLow and barstate.isconfirmed
+bool sweptSwingHigh = showSwingLiquidity and highLevelActive and not na(lastSwingHigh) and high > lastSwingHigh and close < lastSwingHigh and barstate.isconfirmed
+bool sweptSwingLow = showSwingLiquidity and lowLevelActive and not na(lastSwingLow) and low < lastSwingLow and close > lastSwingLow and barstate.isconfirmed
 bool brokeSwingHigh = highLevelActive and not na(lastSwingHigh) and close > lastSwingHigh and barstate.isconfirmed
 bool brokeSwingLow = lowLevelActive and not na(lastSwingLow) and close < lastSwingLow and barstate.isconfirmed
 
