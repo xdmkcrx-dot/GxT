@@ -404,84 +404,6 @@ if showFractal and showFractalDividers and newFractalPeriod
     array.push(fractalDividers, divider)
     f_trimLines(fractalDividers, 4)
 
-//-----------------------------------------------------------------------------
-// GxT Sequence Dashboard — hybrid model.
-// Automatic: closed D1/H4 candle direction, CRT sweep/close, swing break.
-// Manual: DOL selection, key-level confluence, PSP/SMT context.
-// The dashboard reports context/checkpoints; it does not issue trade signals.
-//-----------------------------------------------------------------------------
-float priorDailyOpen = request.security(syminfo.tickerid, "D", open[1], lookahead=barmerge.lookahead_on)
-float priorDailyClose = request.security(syminfo.tickerid, "D", close[1], lookahead=barmerge.lookahead_on)
-float priorH4Open = request.security(syminfo.tickerid, "240", open[1], lookahead=barmerge.lookahead_on)
-float priorH4Close = request.security(syminfo.tickerid, "240", close[1], lookahead=barmerge.lookahead_on)
-
-bool d1Bull = priorDailyClose > priorDailyOpen
-bool d1Bear = priorDailyClose < priorDailyOpen
-bool h4Bull = priorH4Close > priorH4Open
-bool h4Bear = priorH4Close < priorH4Open
-bool htfBullAligned = d1Bull and h4Bull
-bool htfBearAligned = d1Bear and h4Bear
-bool htfAligned = htfBullAligned or htfBearAligned
-string htfText = htfBullAligned ? "D1 + H4 BULL" : htfBearAligned ? "D1 + H4 BEAR" : "D1 / H4 MIXED"
-color htfColor = htfAligned ? color.rgb(55, 155, 105) : color.rgb(190, 145, 70)
-
-var int lastCrtDirection = 0
-var int lastCrtHour = na
-var bool lastCrtShifted = false
-if crtBull
-    lastCrtDirection := 1
-    lastCrtHour := c2Hour
-    lastCrtShifted := false
-if crtBear
-    lastCrtDirection := -1
-    lastCrtHour := c2Hour
-    lastCrtShifted := false
-if lastCrtDirection == 1 and brokeSwingHigh
-    lastCrtShifted := true
-if lastCrtDirection == -1 and brokeSwingLow
-    lastCrtShifted := true
-
-bool reversalCandidate = lastCrtDirection != 0
-string reversalText = not reversalCandidate ? "WAITING FOR CRT" : lastCrtShifted ? "CRT + SWING BREAK" : "CRT RANGE RECLAIM"
-color reversalColor = not reversalCandidate ? color.gray : lastCrtShifted ? color.rgb(55, 155, 105) : color.rgb(190, 145, 70)
-
-bool continuationBull = htfBullAligned and close > pdeq
-bool continuationBear = htfBearAligned and close < pdeq
-bool continuationCandidate = continuationBull or continuationBear
-string continuationText = continuationBull ? "BULL ABOVE EQ" : continuationBear ? "BEAR BELOW EQ" : "WAIT / NOT ALIGNED"
-color continuationColor = continuationCandidate ? color.rgb(55, 155, 105) : color.gray
-
-string alignedText = htfAligned ? (htfBullAligned ? "BULLISH ALIGNMENT" : "BEARISH ALIGNMENT") : "NO ALIGNMENT"
-string dolText = manualDOL == "Not selected" ? "NOT SELECTED" : manualDOL
-string keyText = keyLevelConfluence ? "KEY LEVEL: YES" : "KEY LEVEL: NOT SET"
-string pspText = pspContext ? "PSP / SMT: OBSERVED" : "PSP / SMT: NOT SET"
-string ltfText = (brokeSwingHigh or brokeSwingLow) ? "SWING CLOSE BREAK" : (sweptSwingHigh or sweptSwingLow) ? "LIQUIDITY SWEEP" : "WAITING FOR CLOSE"
-string crtText = lastCrtDirection == 0 ? "NONE RECORDED" : (lastCrtHour == 1 ? "01:00" : lastCrtHour == 5 ? "05:00" : "09:00") + (lastCrtDirection == 1 ? " CRT LOW" : " CRT HIGH")
-
-var table sequenceDash = table.new(position.top_right, 2, 8, frame_color=color.new(color.gray, 75), frame_width=1, border_color=color.new(color.gray, 85), border_width=1)
-if barstate.islast
-    table.set_position(sequenceDash, dashPosition == "Top Right" ? position.top_right : dashPosition == "Top Left" ? position.top_left : dashPosition == "Bottom Right" ? position.bottom_right : position.bottom_left)
-    table.clear(sequenceDash, 0, 0, 1, 7)
-    if showSequenceDash
-        table.cell(sequenceDash, 0, 0, "GxT SEQUENCE", text_color=color.white, bgcolor=color.rgb(35, 39, 46), text_size=size.small)
-        table.cell(sequenceDash, 1, 0, syminfo.ticker, text_color=color.white, bgcolor=color.rgb(35, 39, 46), text_size=size.small)
-        table.cell(sequenceDash, 0, 1, "ALIGNED", text_color=color.silver, text_size=size.tiny)
-        table.cell(sequenceDash, 1, 1, alignedText, text_color=htfColor, text_size=size.tiny)
-        table.cell(sequenceDash, 0, 2, "REVERSAL", text_color=color.silver, text_size=size.tiny)
-        table.cell(sequenceDash, 1, 2, reversalText, text_color=reversalColor, text_size=size.tiny)
-        table.cell(sequenceDash, 0, 3, "CONTINUE", text_color=color.silver, text_size=size.tiny)
-        table.cell(sequenceDash, 1, 3, continuationText, text_color=continuationColor, text_size=size.tiny)
-        table.cell(sequenceDash, 0, 4, "CRT MODEL", text_color=color.silver, text_size=size.tiny)
-        table.cell(sequenceDash, 1, 4, crtText, text_color=lastCrtDirection == 0 ? color.gray : lastCrtDirection == 1 ? swingLowColor : swingHighColor, text_size=size.tiny)
-        if showSequenceDetails
-            table.cell(sequenceDash, 0, 5, "DOL", text_color=color.silver, text_size=size.tiny)
-            table.cell(sequenceDash, 1, 5, dolText, text_color=manualDOL == "Not selected" ? color.gray : color.white, text_size=size.tiny)
-            table.cell(sequenceDash, 0, 6, "KEY / PSP", text_color=color.silver, text_size=size.tiny)
-            table.cell(sequenceDash, 1, 6, (keyLevelConfluence ? "KEY ✓" : "KEY —") + "  " + (pspContext ? "PSP ✓" : "PSP —"), text_color=keyLevelConfluence and pspContext ? color.rgb(55, 155, 105) : color.gray, text_size=size.tiny)
-            table.cell(sequenceDash, 0, 7, "LTF CHECK", text_color=color.silver, text_size=size.tiny)
-            table.cell(sequenceDash, 1, 7, ltfText, text_color=(brokeSwingHigh or brokeSwingLow) ? color.rgb(55, 155, 105) : color.gray, text_size=size.tiny)
-
-
 //=============================================================================
 // GxT SEQUENCE ANALYZER V1.8 — MULTI-TIMEFRAME EVENT ENGINE
 // Reads closed D1 / H4 / M30 / M5 candles. It is descriptive context only.
@@ -600,7 +522,7 @@ if barstate.islast
         table.cell(seqTable18,0,4,"M5 • VALIDATION",text_color=color.silver,text_size=size.tiny)
         table.cell(seqTable18,1,4,m5State18,text_color=m5Col18,text_size=size.tiny)
         table.cell(seqTable18,0,5,"SEQUENCE",text_color=color.silver,text_size=size.tiny)
-        table.cell(seqTable18,1,5,seqProgress18,text_color=seqProgress18=="M5 event observed"?seqBullColor18:seqNeutralColor18,text_size=size.tiny)
+        table.cell(seqTable18,1,5,seqProgress18,text_color=seqProgressColor18,text_size=size.tiny)
         table.cell(seqTable18,0,6,"DOL",text_color=color.silver,text_size=size.tiny)
         table.cell(seqTable18,1,6,dolState18,text_color=dolTouched18?seqBullColor18:color.gray,text_size=size.tiny)
         table.cell(seqTable18,0,7,"NOTE",text_color=color.silver,text_size=size.tiny)
