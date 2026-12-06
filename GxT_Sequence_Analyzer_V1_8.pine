@@ -1,5 +1,5 @@
 //@version=6
-indicator("GxT Framework V1.7 • Sequence Dashboard", shorttitle="GxT V1.7", overlay=true, max_bars_back=1500, max_lines_count=300, max_boxes_count=60, max_labels_count=150)
+indicator("GxT Framework V1.9 • Macro Breakdown", shorttitle="GxT V1.9", overlay=true, max_bars_back=1500, max_lines_count=300, max_boxes_count=60, max_labels_count=150)
 
 //=============================================================================
 // GxT FRAMEWORK V1.6
@@ -17,21 +17,21 @@ string G_STYLE = "07 • Visual"
 
 string tz = input.string("America/New_York", "Reference timezone", group=G_TIME)
 bool showTimeLevels = input.bool(true, "Show time-based opening levels", group=G_TIME)
-bool showTimeVertical = input.bool(true, "Show vertical time markers", group=G_TIME)
+bool showTimeVertical = input.bool(false, "Show vertical time markers", group=G_TIME)
 bool showTimeLabels = input.bool(true, "Show compact time labels", group=G_TIME)
-bool showDailyOpen = input.bool(true, "Previous day high / low", group=G_LIQ)
-bool showWeeklyOpen = input.bool(true, "Previous week high / low", group=G_LIQ)
-bool showDailyEQ = input.bool(true, "Previous day 50% equilibrium", group=G_LIQ)
-bool showSwingLiquidity = input.bool(true, "Latest confirmed swing liquidity", group=G_LIQ)
+bool showDailyOpen = input.bool(false, "Previous day high / low", group=G_LIQ)
+bool showWeeklyOpen = input.bool(false, "Previous week high / low", group=G_LIQ)
+bool showDailyEQ = input.bool(false, "Previous day 50% equilibrium", group=G_LIQ)
+bool showSwingLiquidity = input.bool(false, "Latest confirmed swing liquidity", group=G_LIQ)
 int swingLen = input.int(4, "Swing confirmation strength", minval=2, maxval=12, group=G_STRUCT)
-bool showStructureBreak = input.bool(true, "Mark confirmed swing breaks", group=G_STRUCT)
-bool showSessions = input.bool(true, "Show session boxes", group=G_SESS)
+bool showStructureBreak = input.bool(false, "Mark confirmed swing breaks", group=G_STRUCT)
+bool showSessions = input.bool(false, "Show session boxes", group=G_SESS)
 string asiaHours = input.session("2000-0000", "Asia", group=G_SESS)
 string londonHours = input.session("0200-0500", "London", group=G_SESS)
 string nyHours = input.session("0930-1100", "New York", group=G_SESS)
 int sessionTransparency = input.int(92, "Session fill transparency", minval=75, maxval=98, group=G_SESS)
 
-bool showFractal = input.bool(true, "Show HTF fractal candles", group=G_FRACT)
+bool showFractal = input.bool(false, "Show HTF fractal candles", group=G_FRACT)
 bool autoFractalTf = input.bool(true, "Auto timeframe", group=G_FRACT)
 string manualFractalTf = input.timeframe("240", "Manual timeframe", group=G_FRACT)
 int fractalOffset = input.int(0, "Fractal display offset", minval=0, maxval=30, group=G_FRACT)
@@ -39,15 +39,15 @@ bool showFractalMid = input.bool(false, "Show previous candle midpoint", group=G
 bool showFractalDividers = input.bool(true, "Show last 4 HTF dividers", group=G_FRACT)
 bool showFractalTfLabel = input.bool(true, "Show timeframe label", group=G_FRACT)
 
-bool showCRT = input.bool(true, "Detect 4H CRT sweep + close back inside", group=G_CRT)
+bool showCRT = input.bool(false, "Detect 4H CRT sweep + close back inside", group=G_CRT)
 bool crt1am = input.bool(true, "01:00 AM CRT", group=G_CRT, inline="crt")
 bool crt5am = input.bool(true, "05:00 AM CRT", group=G_CRT, inline="crt")
 bool crt9am = input.bool(true, "09:00 AM CRT", group=G_CRT, inline="crt")
-bool showCrtRange = input.bool(true, "Draw CRT reference high / low", group=G_CRT)
+bool showCrtRange = input.bool(false, "Draw CRT reference high / low", group=G_CRT)
 
 color bullColor = input.color(color.rgb(65, 166, 105), "Bullish candle", group=G_STYLE)
 color bearColor = input.color(color.rgb(35, 39, 46), "Bearish candle", group=G_STYLE)
-color timeColor = input.color(color.rgb(112, 91, 160), "Time levels", group=G_STYLE)
+color timeColor = input.color(color.rgb(135, 135, 135), "Time levels", group=G_STYLE)
 color dayColor = input.color(color.rgb(75, 125, 185), "Daily liquidity", group=G_STYLE)
 color weekColor = input.color(color.rgb(180, 135, 65), "Weekly liquidity", group=G_STYLE)
 color swingHighColor = input.color(color.rgb(190, 95, 95), "Swing high", group=G_STYLE)
@@ -83,10 +83,10 @@ var array<line> activeTimeLines = array.new<line>(6, na)
 var array<int> activeTimeDates = array.new<int>(6, na)
 var array<label> activeTimeLabels = array.new<label>(6, na)
 
-var array<int> slotHours = array.from(18, 22, 0, 1, 5, 9)
-var array<int> slotMinutes = array.from(0, 0, 0, 0, 0, 30)
-var array<string> slotNames = array.from("18:00", "22:00", "00:00", "01:00", "05:00", "09:30")
-var array<bool> slotEnabled = array.from(true, true, true, true, true, true)
+var array<int> slotHours = array.from(18, 10, 0, 0, 0, 0)
+var array<int> slotMinutes = array.from(0, 0, 0, 0, 0, 0)
+var array<string> slotNames = array.from("18:00", "10:00", "", "", "", "")
+var array<bool> slotEnabled = array.from(true, true, false, false, false, false)
 
 if showTimeLevels and timeframe.isintraday
     for i = 0 to 5
@@ -96,7 +96,7 @@ if showTimeLevels and timeframe.isintraday
         bool hitTime = hour(time, tz) == sh and minute(time, tz) == sm
         int savedDate = array.get(activeTimeDates, i)
         if enabled and hitTime and (na(savedDate) or savedDate != dateKey)
-            line hLine = line.new(bar_index, open, bar_index, open, xloc=xloc.bar_index, color=timeColor, style=line.style_dotted, width=1)
+            line hLine = line.new(bar_index, open, bar_index, open, xloc=xloc.bar_index, color=timeColor, style=i == 1 ? line.style_solid : line.style_dotted, width=1)
             array.set(activeTimeLines, i, hLine)
             array.set(activeTimeDates, i, dateKey)
             array.push(timeHistory, hLine)
@@ -406,13 +406,13 @@ if showFractal and showFractalDividers and newFractalPeriod
 // DOL / PSP / SMT interpretation remains discretionary unless separately verified.
 //=============================================================================
 string G18 = "09 • Sequence Analyzer V1.8"
-bool showSeq18 = input.bool(true, "Show multi-timeframe sequence", group=G18)
+bool showSeq18 = input.bool(false, "Show multi-timeframe sequence (optional)", group=G18)
 string seqPattern18 = input.string("Auto / Context", "Sequence model", options=["Auto / Context", "TGIF", "6AM Reversal to Expansion", "2-Stage PSP"], group=G18)
 float dispFactor18 = input.float(1.20, "Displacement body / ATR", minval=0.50, maxval=3.00, step=0.05, group=G18)
 int seqSweepLen18 = input.int(5, "Sweep reference lookback", minval=2, maxval=20, group=G18)
 bool useDol18 = input.bool(false, "Use manual DOL price", group=G18, inline="dol")
 float dolPrice18 = input.float(0.0, "DOL price", minval=0.0, step=0.01, group=G18, inline="dol")
-bool showSeqMarks18 = input.bool(true, "Mark M5 sweep events on chart", group=G18)
+bool showSeqMarks18 = input.bool(false, "Mark M5 sweep events on chart (optional)", group=G18)
 
 // Returns facts from the most recently CLOSED candle of the requested timeframe.
 // FVG uses the three-candle imbalance definition. Sweep requires wick beyond a
