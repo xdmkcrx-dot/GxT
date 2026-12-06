@@ -54,12 +54,7 @@ color swingHighColor = input.color(color.rgb(190, 95, 95), "Swing high", group=G
 color swingLowColor = input.color(color.rgb(60, 145, 125), "Swing low", group=G_STYLE)
 
 string G_SEQ = "08 • GxT Sequence Dashboard"
-bool showSequenceDash = input.bool(true, "Show GxT Sequence dashboard", group=G_SEQ)
 string dashPosition = input.string("Top Right", "Dashboard position", options=["Top Right", "Top Left", "Bottom Right", "Bottom Left"], group=G_SEQ)
-string manualDOL = input.string("Not selected", "Manual Draw on Liquidity", options=["Not selected", "Buy-side liquidity", "Sell-side liquidity", "Both sides"], group=G_SEQ)
-bool keyLevelConfluence = input.bool(false, "Price at selected HTF key level", group=G_SEQ, tooltip="Manual context input. Enable only after identifying a relevant HTF PD array / key level.")
-bool pspContext = input.bool(false, "PSP / SMT context observed", group=G_SEQ, tooltip="Manual context input. This is not detected automatically.")
-bool showSequenceDetails = input.bool(true, "Show sequence checkpoints", group=G_SEQ)
 
 //-----------------------------------------------------------------------------
 // Helpers
