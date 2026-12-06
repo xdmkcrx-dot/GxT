@@ -463,7 +463,8 @@ f_seqState18(bool bullFvg, bool bearFvg, bool sweepHi, bool sweepLo, bool dispUp
 string d1State18 = f_seqState18(d1BullFvg18,d1BearFvg18,d1SweepHi18,d1SweepLo18,d1DispUp18,d1DispDn18,d1Dir18)
 string h4State18 = f_seqState18(h4BullFvg18,h4BearFvg18,h4SweepHi18,h4SweepLo18,h4DispUp18,h4DispDn18,h4Dir18)
 string m30State18 = f_seqState18(m30BullFvg18,m30BearFvg18,m30SweepHi18,m30SweepLo18,m30DispUp18,m30DispDn18,m30Dir18)
-string m5State18 = f_seqState18(m5BullFvg18,m5BearFvg18,m5SweepHi18,m5SweepLo18,m5DispUp18,m5DispDn18,m5Dir18)
+bool chartCanReadM5_18 = timeframe.isintraday and timeframe.in_seconds() <= 300
+string m5State18 = chartCanReadM5_18 ? f_seqState18(m5BullFvg18,m5BearFvg18,m5SweepHi18,m5SweepLo18,m5DispUp18,m5DispDn18,m5Dir18) : "Open chart on M5 or lower"
 
 bool d1BearContext18 = d1Dir18 == -1 or d1BearFvg18 or d1DispDn18
 bool d1BullContext18 = d1Dir18 == 1 or d1BullFvg18 or d1DispUp18
@@ -471,8 +472,8 @@ bool h4BearDevelop18 = h4DispDn18 or h4SweepHi18 or h4BearFvg18
 bool h4BullDevelop18 = h4DispUp18 or h4SweepLo18 or h4BullFvg18
 bool m30BearDevelop18 = m30DispDn18 or m30SweepHi18 or m30BearFvg18
 bool m30BullDevelop18 = m30DispUp18 or m30SweepLo18 or m30BullFvg18
-bool m5BearConfirm18 = m5SweepHi18 or m5DispDn18
-bool m5BullConfirm18 = m5SweepLo18 or m5DispUp18
+bool m5BearConfirm18 = chartCanReadM5_18 and (m5SweepHi18 or m5DispDn18)
+bool m5BullConfirm18 = chartCanReadM5_18 and (m5SweepLo18 or m5DispUp18)
 
 bool dolTouched18 = useDol18 and dolPrice18 > 0 and low <= dolPrice18 and high >= dolPrice18
 string dolState18 = not useDol18 or dolPrice18 <= 0 ? "DOL not configured" : dolTouched18 ? "DOL price traded" : (close < dolPrice18 ? "DOL above price" : "DOL below price")
@@ -496,8 +497,8 @@ color m5Col18 = m5BullConfirm18 ? seqBullColor18 : m5BearConfirm18 ? seqBearColo
 
 // The M5 event is plotted only once per newly completed M5 candle on intraday charts.
 bool newM5Bar18 = ta.change(time("5")) != 0
-bool m5BearMark18 = showSeqMarks18 and timeframe.isintraday and newM5Bar18 and m5SweepHi18
-bool m5BullMark18 = showSeqMarks18 and timeframe.isintraday and newM5Bar18 and m5SweepLo18
+bool m5BearMark18 = showSeqMarks18 and chartCanReadM5_18 and newM5Bar18 and m5SweepHi18
+bool m5BullMark18 = showSeqMarks18 and chartCanReadM5_18 and newM5Bar18 and m5SweepLo18
 plotshape(m5BearMark18, title="M5 buy-side sweep / rejection", style=shape.circle, location=location.abovebar, color=seqBearColor18, size=size.tiny, text="M5")
 plotshape(m5BullMark18, title="M5 sell-side sweep / reclaim", style=shape.circle, location=location.belowbar, color=seqBullColor18, size=size.tiny, text="M5")
 
