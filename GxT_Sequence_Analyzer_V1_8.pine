@@ -8,28 +8,34 @@ indicator("GxT Framework V1.9 • Macro Breakdown", shorttitle="GxT V1.9", overl
 //=============================================================================
 
 string G_TIME = "01 • Time & Price"
-string G_LIQ = "02 • Liquidity"
-string G_SESS = "03 • Sessions"
-string G_FRACT = "04 • HTF Fractal Candle"
-string G_CRT = "05 • CRT Models"
-string G_STRUCT = "06 • Swing / Structure"
-string G_STYLE = "07 • Visual"
+string G_OPEN = "02 • Institutional Opens"
+string G_LIQ = "03 • Liquidity"
+string G_SESS = "04 • Sessions"
+string G_FRACT = "05 • HTF Fractal Candle"
+string G_CRT = "06 • CRT Models"
+string G_STRUCT = "07 • Swing / Structure"
+string G_STYLE = "08 • Visual"
 
 string tz = input.string("America/New_York", "Reference timezone", group=G_TIME)
 bool showTimeLevels = input.bool(true, "Show time-based opening levels", group=G_TIME)
 bool showTimeVertical = input.bool(false, "Show vertical time markers", group=G_TIME)
 bool showTimeLabels = input.bool(true, "Show compact time labels", group=G_TIME)
+bool showTDO = input.bool(true, "True Day Open (00:00 New York)", group=G_OPEN)
+bool showBrokerDO = input.bool(true, "Broker Daily Open", group=G_OPEN)
+bool showWeeklyOpenPrice = input.bool(true, "Weekly Open", group=G_OPEN)
+bool showOpenLabels = input.bool(true, "Show open labels + prices", group=G_OPEN)
 bool showDailyOpen = input.bool(false, "Previous day high / low", group=G_LIQ)
 bool showWeeklyOpen = input.bool(false, "Previous week high / low", group=G_LIQ)
 bool showDailyEQ = input.bool(false, "Previous day 50% equilibrium", group=G_LIQ)
 bool showSwingLiquidity = input.bool(false, "Latest confirmed swing liquidity", group=G_LIQ)
 int swingLen = input.int(4, "Swing confirmation strength", minval=2, maxval=12, group=G_STRUCT)
 bool showStructureBreak = input.bool(false, "Mark confirmed swing breaks", group=G_STRUCT)
-bool showSessions = input.bool(false, "Show session boxes", group=G_SESS)
-string asiaHours = input.session("2000-0000", "Asia", group=G_SESS)
-string londonHours = input.session("0200-0500", "London", group=G_SESS)
-string nyHours = input.session("0930-1100", "New York", group=G_SESS)
-int sessionTransparency = input.int(92, "Session fill transparency", minval=75, maxval=98, group=G_SESS)
+bool showSessions = input.bool(true, "Show session boxes", group=G_SESS)
+bool showSessionHL = input.bool(true, "Show latest session high / low", group=G_SESS)
+string asiaHours = input.session("2000-0000", "Asia (New York time)", group=G_SESS)
+string londonHours = input.session("0200-0500", "London (New York time)", group=G_SESS)
+string nyHours = input.session("0930-1100", "New York (New York time)", group=G_SESS)
+int sessionTransparency = input.int(94, "Session fill transparency", minval=75, maxval=98, group=G_SESS)
 
 bool showFractal = input.bool(false, "Show HTF fractal candles", group=G_FRACT)
 bool autoFractalTf = input.bool(true, "Auto timeframe", group=G_FRACT)
@@ -48,6 +54,9 @@ bool showCrtRange = input.bool(false, "Draw CRT reference high / low", group=G_C
 color bullColor = input.color(color.rgb(65, 166, 105), "Bullish candle", group=G_STYLE)
 color bearColor = input.color(color.rgb(35, 39, 46), "Bearish candle", group=G_STYLE)
 color timeColor = input.color(color.rgb(135, 135, 135), "Time levels", group=G_STYLE)
+color tdoColor = input.color(color.rgb(35, 135, 105), "True Day Open", group=G_STYLE)
+color doColor = input.color(color.rgb(70, 125, 185), "Daily Open", group=G_STYLE)
+color woColor = input.color(color.rgb(190, 135, 55), "Weekly Open", group=G_STYLE)
 color dayColor = input.color(color.rgb(75, 125, 185), "Daily liquidity", group=G_STYLE)
 color weekColor = input.color(color.rgb(180, 135, 65), "Weekly liquidity", group=G_STYLE)
 color swingHighColor = input.color(color.rgb(190, 95, 95), "Swing high", group=G_STYLE)
@@ -120,6 +129,65 @@ f_trimLines(timeVerticalHistory, 110)
 f_trimLabels(timeLabelHistory, 110)
 
 //-----------------------------------------------------------------------------
+// Institutional opening prices.
+// TDO is sourced from the 00:00 New York 1-minute candle (DST-aware).
+// Broker DO and WO use the symbol's native D / W candle opens.
+// Only the latest active level of each type is retained to keep the chart clean.
+//-----------------------------------------------------------------------------
+float tdoPrice = request.security(syminfo.tickerid, "1", ta.valuewhen(hour(time, "America/New_York") == 0 and minute(time, "America/New_York") == 0, open, 0), lookahead=barmerge.lookahead_on)
+int tdoStamp = request.security(syminfo.tickerid, "1", ta.valuewhen(hour(time, "America/New_York") == 0 and minute(time, "America/New_York") == 0, time, 0), lookahead=barmerge.lookahead_on)
+[brokerDOPrice, brokerDOStamp] = request.security(syminfo.tickerid, "D", [open, time], lookahead=barmerge.lookahead_on)
+[weeklyOpenPrice, weeklyOpenStamp] = request.security(syminfo.tickerid, "W", [open, time], lookahead=barmerge.lookahead_on)
+
+var int activeTdoStamp = na
+var int activeDoStamp = na
+var int activeWoStamp = na
+var line tdoLine = na
+var line brokerDoLine = na
+var line weeklyOpenLine = na
+var label tdoLabel = na
+var label brokerDoLabel = na
+var label weeklyOpenLabel = na
+
+if showTDO and not na(tdoStamp) and (na(activeTdoStamp) or tdoStamp != activeTdoStamp)
+    activeTdoStamp := tdoStamp
+    if not na(tdoLine)
+        line.delete(tdoLine)
+    if not na(tdoLabel)
+        label.delete(tdoLabel)
+    tdoLine := line.new(bar_index, tdoPrice, bar_index + 1, tdoPrice, xloc=xloc.bar_index, extend=extend.right, color=tdoColor, style=line.style_dotted, width=2)
+    if showOpenLabels
+        tdoLabel := label.new(bar_index + 1, tdoPrice, "TDO  " + str.tostring(tdoPrice, format.mintick), xloc=xloc.bar_index, style=label.style_label_left, color=color.new(tdoColor, 88), textcolor=tdoColor, size=size.tiny)
+
+if showBrokerDO and not na(brokerDOStamp) and (na(activeDoStamp) or brokerDOStamp != activeDoStamp)
+    activeDoStamp := brokerDOStamp
+    if not na(brokerDoLine)
+        line.delete(brokerDoLine)
+    if not na(brokerDoLabel)
+        label.delete(brokerDoLabel)
+    brokerDoLine := line.new(bar_index, brokerDOPrice, bar_index + 1, brokerDOPrice, xloc=xloc.bar_index, extend=extend.right, color=doColor, style=line.style_dashed, width=1)
+    if showOpenLabels
+        brokerDoLabel := label.new(bar_index + 1, brokerDOPrice, "DO  " + str.tostring(brokerDOPrice, format.mintick), xloc=xloc.bar_index, style=label.style_label_left, color=color.new(doColor, 90), textcolor=doColor, size=size.tiny)
+
+if showWeeklyOpenPrice and not na(weeklyOpenStamp) and (na(activeWoStamp) or weeklyOpenStamp != activeWoStamp)
+    activeWoStamp := weeklyOpenStamp
+    if not na(weeklyOpenLine)
+        line.delete(weeklyOpenLine)
+    if not na(weeklyOpenLabel)
+        label.delete(weeklyOpenLabel)
+    weeklyOpenLine := line.new(bar_index, weeklyOpenPrice, bar_index + 1, weeklyOpenPrice, xloc=xloc.bar_index, extend=extend.right, color=woColor, style=line.style_solid, width=1)
+    if showOpenLabels
+        weeklyOpenLabel := label.new(bar_index + 1, weeklyOpenPrice, "WO  " + str.tostring(weeklyOpenPrice, format.mintick), xloc=xloc.bar_index, style=label.style_label_left, color=color.new(woColor, 90), textcolor=woColor, size=size.tiny)
+
+if barstate.islast
+    if not na(tdoLabel)
+        label.set_x(tdoLabel, bar_index + 1)
+    if not na(brokerDoLabel)
+        label.set_x(brokerDoLabel, bar_index + 1)
+    if not na(weeklyOpenLabel)
+        label.set_x(weeklyOpenLabel, bar_index + 1)
+
+//-----------------------------------------------------------------------------
 // Daily / weekly liquidity references as dotted intraday segments.
 //-----------------------------------------------------------------------------
 float pdh = request.security(syminfo.tickerid, "D", high[1], lookahead=barmerge.lookahead_on)
@@ -164,11 +232,15 @@ if not na(pdeqLine) and showDailyEQ
 f_trimLines(liquidityHistory, 230)
 
 //-----------------------------------------------------------------------------
-// Session boxes. Boxes are retained as history; only three active boxes update.
+// Session boxes + latest session high / low references.
+// Session schedule is interpreted in the selected reference timezone (New York
+// by default). The latest H/L of each session stays projected until that same
+// session starts again; only three session ranges remain active.
 //-----------------------------------------------------------------------------
 bool inAsia = not na(time(timeframe.period, asiaHours, tz))
 bool inLondon = not na(time(timeframe.period, londonHours, tz))
 bool inNY = not na(time(timeframe.period, nyHours, tz))
+
 var box asiaBox = na
 var box londonBox = na
 var box nyBox = na
@@ -178,14 +250,29 @@ var float londonHi = na
 var float londonLo = na
 var float nyHi = na
 var float nyLo = na
+var line asiaHiLine = na
+var line asiaLoLine = na
+var line londonHiLine = na
+var line londonLoLine = na
+var line nyHiLine = na
+var line nyLoLine = na
 var array<box> sessionHistory = array.new<box>()
 
 if showSessions
     if inAsia and not inAsia[1]
         asiaHi := high
         asiaLo := low
+        if not na(asiaBox)
+            box.delete(asiaBox)
+        if not na(asiaHiLine)
+            line.delete(asiaHiLine)
+        if not na(asiaLoLine)
+            line.delete(asiaLoLine)
         asiaBox := box.new(bar_index, asiaHi, bar_index, asiaLo, bgcolor=color.new(color.rgb(95, 130, 170), sessionTransparency), border_color=color.new(color.rgb(95, 130, 170), 70))
         array.push(sessionHistory, asiaBox)
+        if showSessionHL
+            asiaHiLine := line.new(bar_index, asiaHi, bar_index, asiaHi, color=color.rgb(95, 130, 170), style=line.style_dotted, width=1)
+            asiaLoLine := line.new(bar_index, asiaLo, bar_index, asiaLo, color=color.rgb(95, 130, 170), style=line.style_dotted, width=1)
     else if inAsia
         asiaHi := math.max(nz(asiaHi, high), high)
         asiaLo := math.min(nz(asiaLo, low), low)
@@ -193,11 +280,25 @@ if showSessions
             box.set_right(asiaBox, bar_index)
             box.set_top(asiaBox, asiaHi)
             box.set_bottom(asiaBox, asiaLo)
+        if showSessionHL and not na(asiaHiLine)
+            line.set_y1(asiaHiLine, asiaHi)
+            line.set_y2(asiaHiLine, asiaHi)
+            line.set_y1(asiaLoLine, asiaLo)
+            line.set_y2(asiaLoLine, asiaLo)
     if inLondon and not inLondon[1]
         londonHi := high
         londonLo := low
+        if not na(londonBox)
+            box.delete(londonBox)
+        if not na(londonHiLine)
+            line.delete(londonHiLine)
+        if not na(londonLoLine)
+            line.delete(londonLoLine)
         londonBox := box.new(bar_index, londonHi, bar_index, londonLo, bgcolor=color.new(color.rgb(190, 145, 75), sessionTransparency), border_color=color.new(color.rgb(190, 145, 75), 70))
         array.push(sessionHistory, londonBox)
+        if showSessionHL
+            londonHiLine := line.new(bar_index, londonHi, bar_index, londonHi, color=color.rgb(190, 145, 75), style=line.style_dotted, width=1)
+            londonLoLine := line.new(bar_index, londonLo, bar_index, londonLo, color=color.rgb(190, 145, 75), style=line.style_dotted, width=1)
     else if inLondon
         londonHi := math.max(nz(londonHi, high), high)
         londonLo := math.min(nz(londonLo, low), low)
@@ -205,11 +306,25 @@ if showSessions
             box.set_right(londonBox, bar_index)
             box.set_top(londonBox, londonHi)
             box.set_bottom(londonBox, londonLo)
+        if showSessionHL and not na(londonHiLine)
+            line.set_y1(londonHiLine, londonHi)
+            line.set_y2(londonHiLine, londonHi)
+            line.set_y1(londonLoLine, londonLo)
+            line.set_y2(londonLoLine, londonLo)
     if inNY and not inNY[1]
         nyHi := high
         nyLo := low
+        if not na(nyBox)
+            box.delete(nyBox)
+        if not na(nyHiLine)
+            line.delete(nyHiLine)
+        if not na(nyLoLine)
+            line.delete(nyLoLine)
         nyBox := box.new(bar_index, nyHi, bar_index, nyLo, bgcolor=color.new(color.rgb(80, 155, 125), sessionTransparency), border_color=color.new(color.rgb(80, 155, 125), 70))
         array.push(sessionHistory, nyBox)
+        if showSessionHL
+            nyHiLine := line.new(bar_index, nyHi, bar_index, nyHi, color=color.rgb(80, 155, 125), style=line.style_dotted, width=1)
+            nyLoLine := line.new(bar_index, nyLo, bar_index, nyLo, color=color.rgb(80, 155, 125), style=line.style_dotted, width=1)
     else if inNY
         nyHi := math.max(nz(nyHi, high), high)
         nyLo := math.min(nz(nyLo, low), low)
@@ -217,7 +332,25 @@ if showSessions
             box.set_right(nyBox, bar_index)
             box.set_top(nyBox, nyHi)
             box.set_bottom(nyBox, nyLo)
-while array.size(sessionHistory) > 24
+        if showSessionHL and not na(nyHiLine)
+            line.set_y1(nyHiLine, nyHi)
+            line.set_y2(nyHiLine, nyHi)
+            line.set_y1(nyLoLine, nyLo)
+            line.set_y2(nyLoLine, nyLo)
+
+// Project the most recently completed/current session levels to the latest bar.
+if showSessionHL
+    if not na(asiaHiLine)
+        line.set_x2(asiaHiLine, bar_index)
+        line.set_x2(asiaLoLine, bar_index)
+    if not na(londonHiLine)
+        line.set_x2(londonHiLine, bar_index)
+        line.set_x2(londonLoLine, bar_index)
+    if not na(nyHiLine)
+        line.set_x2(nyHiLine, bar_index)
+        line.set_x2(nyLoLine, bar_index)
+
+while array.size(sessionHistory) > 3
     box.delete(array.shift(sessionHistory))
 
 //-----------------------------------------------------------------------------
