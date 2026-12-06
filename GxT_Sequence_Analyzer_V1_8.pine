@@ -486,6 +486,7 @@ if dolTouched18
 color seqBullColor18 = color.rgb(42, 145, 110)
 color seqBearColor18 = color.rgb(185, 85, 85)
 color seqNeutralColor18 = color.rgb(150, 135, 95)
+color seqProgressColor18 = str.contains(seqProgress18, "Bullish") ? seqBullColor18 : str.contains(seqProgress18, "Bearish") ? seqBearColor18 : color.gray
 color d1Col18 = d1BullContext18 ? seqBullColor18 : d1BearContext18 ? seqBearColor18 : seqNeutralColor18
 color h4Col18 = h4BullDevelop18 ? seqBullColor18 : h4BearDevelop18 ? seqBearColor18 : seqNeutralColor18
 color m30Col18 = m30BullDevelop18 ? seqBullColor18 : m30BearDevelop18 ? seqBearColor18 : seqNeutralColor18
