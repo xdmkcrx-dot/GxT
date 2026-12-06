@@ -62,7 +62,7 @@ color weekColor = input.color(color.rgb(180, 135, 65), "Weekly liquidity", group
 color swingHighColor = input.color(color.rgb(190, 95, 95), "Swing high", group=G_STYLE)
 color swingLowColor = input.color(color.rgb(60, 145, 125), "Swing low", group=G_STYLE)
 
-string G_SEQ = "08 • GxT Sequence Dashboard"
+string G_SEQ = "09 • GxT Sequence Dashboard"
 string dashPosition = input.string("Top Right", "Dashboard position", options=["Top Right", "Top Left", "Bottom Right", "Bottom Left"], group=G_SEQ)
 
 //-----------------------------------------------------------------------------
@@ -134,6 +134,7 @@ f_trimLabels(timeLabelHistory, 110)
 // Broker DO and WO use the symbol's native D / W candle opens.
 // Only the latest active level of each type is retained to keep the chart clean.
 //-----------------------------------------------------------------------------
+bool canResolveTDO = timeframe.isintraday and timeframe.in_seconds() <= 3600
 float tdoPrice = request.security(syminfo.tickerid, "1", ta.valuewhen(hour(time, "America/New_York") == 0 and minute(time, "America/New_York") == 0, open, 0), lookahead=barmerge.lookahead_on)
 int tdoStamp = request.security(syminfo.tickerid, "1", ta.valuewhen(hour(time, "America/New_York") == 0 and minute(time, "America/New_York") == 0, time, 0), lookahead=barmerge.lookahead_on)
 [brokerDOPrice, brokerDOStamp] = request.security(syminfo.tickerid, "D", [open, time], lookahead=barmerge.lookahead_on)
@@ -149,7 +150,7 @@ var label tdoLabel = na
 var label brokerDoLabel = na
 var label weeklyOpenLabel = na
 
-if showTDO and not na(tdoStamp) and (na(activeTdoStamp) or tdoStamp != activeTdoStamp)
+if showTDO and canResolveTDO and not na(tdoStamp) and (na(activeTdoStamp) or tdoStamp != activeTdoStamp)
     activeTdoStamp := tdoStamp
     if not na(tdoLine)
         line.delete(tdoLine)
@@ -237,9 +238,9 @@ f_trimLines(liquidityHistory, 230)
 // by default). The latest H/L of each session stays projected until that same
 // session starts again; only three session ranges remain active.
 //-----------------------------------------------------------------------------
-bool inAsia = not na(time(timeframe.period, asiaHours, tz))
-bool inLondon = not na(time(timeframe.period, londonHours, tz))
-bool inNY = not na(time(timeframe.period, nyHours, tz))
+bool inAsia = not na(time(timeframe.period, asiaHours, "America/New_York"))
+bool inLondon = not na(time(timeframe.period, londonHours, "America/New_York"))
+bool inNY = not na(time(timeframe.period, nyHours, "America/New_York"))
 
 var box asiaBox = na
 var box londonBox = na
@@ -256,7 +257,6 @@ var line londonHiLine = na
 var line londonLoLine = na
 var line nyHiLine = na
 var line nyLoLine = na
-var array<box> sessionHistory = array.new<box>()
 
 if showSessions
     if inAsia and not inAsia[1]
@@ -269,7 +269,6 @@ if showSessions
         if not na(asiaLoLine)
             line.delete(asiaLoLine)
         asiaBox := box.new(bar_index, asiaHi, bar_index, asiaLo, bgcolor=color.new(color.rgb(95, 130, 170), sessionTransparency), border_color=color.new(color.rgb(95, 130, 170), 70))
-        array.push(sessionHistory, asiaBox)
         if showSessionHL
             asiaHiLine := line.new(bar_index, asiaHi, bar_index, asiaHi, color=color.rgb(95, 130, 170), style=line.style_dotted, width=1)
             asiaLoLine := line.new(bar_index, asiaLo, bar_index, asiaLo, color=color.rgb(95, 130, 170), style=line.style_dotted, width=1)
@@ -295,7 +294,6 @@ if showSessions
         if not na(londonLoLine)
             line.delete(londonLoLine)
         londonBox := box.new(bar_index, londonHi, bar_index, londonLo, bgcolor=color.new(color.rgb(190, 145, 75), sessionTransparency), border_color=color.new(color.rgb(190, 145, 75), 70))
-        array.push(sessionHistory, londonBox)
         if showSessionHL
             londonHiLine := line.new(bar_index, londonHi, bar_index, londonHi, color=color.rgb(190, 145, 75), style=line.style_dotted, width=1)
             londonLoLine := line.new(bar_index, londonLo, bar_index, londonLo, color=color.rgb(190, 145, 75), style=line.style_dotted, width=1)
@@ -321,7 +319,6 @@ if showSessions
         if not na(nyLoLine)
             line.delete(nyLoLine)
         nyBox := box.new(bar_index, nyHi, bar_index, nyLo, bgcolor=color.new(color.rgb(80, 155, 125), sessionTransparency), border_color=color.new(color.rgb(80, 155, 125), 70))
-        array.push(sessionHistory, nyBox)
         if showSessionHL
             nyHiLine := line.new(bar_index, nyHi, bar_index, nyHi, color=color.rgb(80, 155, 125), style=line.style_dotted, width=1)
             nyLoLine := line.new(bar_index, nyLo, bar_index, nyLo, color=color.rgb(80, 155, 125), style=line.style_dotted, width=1)
@@ -350,8 +347,6 @@ if showSessionHL
         line.set_x2(nyHiLine, bar_index)
         line.set_x2(nyLoLine, bar_index)
 
-while array.size(sessionHistory) > 3
-    box.delete(array.shift(sessionHistory))
 
 //-----------------------------------------------------------------------------
 // Confirmed swing points and liquidity sweep / break context.
