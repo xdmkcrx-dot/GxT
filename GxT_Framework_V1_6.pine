@@ -1,5 +1,5 @@
 //@version=6
-indicator("GxT Framework V1.6 • Macro Circle", shorttitle="GxT V1.6", overlay=true, max_bars_back=1500, max_lines_count=300, max_boxes_count=60, max_labels_count=150)
+indicator("GxT Framework V1.7 • Sequence Dashboard", shorttitle="GxT V1.7", overlay=true, max_bars_back=1500, max_lines_count=300, max_boxes_count=60, max_labels_count=150)
 
 //=============================================================================
 // GxT FRAMEWORK V1.6
@@ -52,6 +52,14 @@ color dayColor = input.color(color.rgb(75, 125, 185), "Daily liquidity", group=G
 color weekColor = input.color(color.rgb(180, 135, 65), "Weekly liquidity", group=G_STYLE)
 color swingHighColor = input.color(color.rgb(190, 95, 95), "Swing high", group=G_STYLE)
 color swingLowColor = input.color(color.rgb(60, 145, 125), "Swing low", group=G_STYLE)
+
+string G_SEQ = "08 • GxT Sequence Dashboard"
+bool showSequenceDash = input.bool(true, "Show GxT Sequence dashboard", group=G_SEQ)
+string dashPosition = input.string("Top Right", "Dashboard position", options=["Top Right", "Top Left", "Bottom Right", "Bottom Left"], group=G_SEQ)
+string manualDOL = input.string("Not selected", "Manual Draw on Liquidity", options=["Not selected", "Buy-side liquidity", "Sell-side liquidity", "Both sides"], group=G_SEQ)
+bool keyLevelConfluence = input.bool(false, "Price at selected HTF key level", group=G_SEQ, tooltip="Manual context input. Enable only after identifying a relevant HTF PD array / key level.")
+bool pspContext = input.bool(false, "PSP / SMT context observed", group=G_SEQ, tooltip="Manual context input. This is not detected automatically.")
+bool showSequenceDetails = input.bool(true, "Show sequence checkpoints", group=G_SEQ)
 
 //-----------------------------------------------------------------------------
 // Helpers
@@ -397,11 +405,78 @@ if showFractal and showFractalDividers and newFractalPeriod
     f_trimLines(fractalDividers, 4)
 
 //-----------------------------------------------------------------------------
-// Small context marker: D1 candle direction and 50% reference, not a bias call.
+// GxT Sequence Dashboard — hybrid model.
+// Automatic: closed D1/H4 candle direction, CRT sweep/close, swing break.
+// Manual: DOL selection, key-level confluence, PSP/SMT context.
+// The dashboard reports context/checkpoints; it does not issue trade signals.
 //-----------------------------------------------------------------------------
 float priorDailyOpen = request.security(syminfo.tickerid, "D", open[1], lookahead=barmerge.lookahead_on)
 float priorDailyClose = request.security(syminfo.tickerid, "D", close[1], lookahead=barmerge.lookahead_on)
-var table contextTable = table.new(position.top_right, 1, 1, frame_color=color.new(color.gray, 100), border_width=0)
+float priorH4Open = request.security(syminfo.tickerid, "240", open[1], lookahead=barmerge.lookahead_on)
+float priorH4Close = request.security(syminfo.tickerid, "240", close[1], lookahead=barmerge.lookahead_on)
+
+bool d1Bull = priorDailyClose > priorDailyOpen
+bool d1Bear = priorDailyClose < priorDailyOpen
+bool h4Bull = priorH4Close > priorH4Open
+bool h4Bear = priorH4Close < priorH4Open
+bool htfBullAligned = d1Bull and h4Bull
+bool htfBearAligned = d1Bear and h4Bear
+bool htfAligned = htfBullAligned or htfBearAligned
+string htfText = htfBullAligned ? "D1 + H4 BULL" : htfBearAligned ? "D1 + H4 BEAR" : "D1 / H4 MIXED"
+color htfColor = htfAligned ? color.rgb(55, 155, 105) : color.rgb(190, 145, 70)
+
+var int lastCrtDirection = 0
+var int lastCrtHour = na
+var bool lastCrtShifted = false
+if crtBull
+    lastCrtDirection := 1
+    lastCrtHour := c2Hour
+    lastCrtShifted := false
+if crtBear
+    lastCrtDirection := -1
+    lastCrtHour := c2Hour
+    lastCrtShifted := false
+if lastCrtDirection == 1 and brokeSwingHigh
+    lastCrtShifted := true
+if lastCrtDirection == -1 and brokeSwingLow
+    lastCrtShifted := true
+
+bool reversalCandidate = lastCrtDirection != 0
+string reversalText = not reversalCandidate ? "WAITING FOR CRT" : lastCrtShifted ? "CRT + SWING BREAK" : "CRT RANGE RECLAIM"
+color reversalColor = not reversalCandidate ? color.gray : lastCrtShifted ? color.rgb(55, 155, 105) : color.rgb(190, 145, 70)
+
+bool continuationBull = htfBullAligned and close > pdeq
+bool continuationBear = htfBearAligned and close < pdeq
+bool continuationCandidate = continuationBull or continuationBear
+string continuationText = continuationBull ? "BULL ABOVE EQ" : continuationBear ? "BEAR BELOW EQ" : "WAIT / NOT ALIGNED"
+color continuationColor = continuationCandidate ? color.rgb(55, 155, 105) : color.gray
+
+string alignedText = htfAligned ? (htfBullAligned ? "BULLISH ALIGNMENT" : "BEARISH ALIGNMENT") : "NO ALIGNMENT"
+string dolText = manualDOL == "Not selected" ? "NOT SELECTED" : manualDOL
+string keyText = keyLevelConfluence ? "KEY LEVEL: YES" : "KEY LEVEL: NOT SET"
+string pspText = pspContext ? "PSP / SMT: OBSERVED" : "PSP / SMT: NOT SET"
+string ltfText = (brokeSwingHigh or brokeSwingLow) ? "SWING CLOSE BREAK" : (sweptSwingHigh or sweptSwingLow) ? "LIQUIDITY SWEEP" : "WAITING FOR CLOSE"
+string crtText = lastCrtDirection == 0 ? "NONE RECORDED" : (lastCrtHour == 1 ? "01:00" : lastCrtHour == 5 ? "05:00" : "09:00") + (lastCrtDirection == 1 ? " CRT LOW" : " CRT HIGH")
+
+var table sequenceDash = table.new(position.top_right, 2, 8, frame_color=color.new(color.gray, 75), frame_width=1, border_color=color.new(color.gray, 85), border_width=1)
 if barstate.islast
-    string d1Text = priorDailyClose > priorDailyOpen ? "D1: BULL CANDLE" : priorDailyClose < priorDailyOpen ? "D1: BEAR CANDLE" : "D1: NEUTRAL"
-    table.cell(contextTable, 0, 0, d1Text, text_color=color.new(color.gray, 15), text_size=size.tiny, bgcolor=color.new(color.white, 100))
+    table.set_position(sequenceDash, dashPosition == "Top Right" ? position.top_right : dashPosition == "Top Left" ? position.top_left : dashPosition == "Bottom Right" ? position.bottom_right : position.bottom_left)
+    table.clear(sequenceDash, 0, 0, 1, 7)
+    if showSequenceDash
+        table.cell(sequenceDash, 0, 0, "GxT SEQUENCE", text_color=color.white, bgcolor=color.rgb(35, 39, 46), text_size=size.small)
+        table.cell(sequenceDash, 1, 0, syminfo.ticker, text_color=color.white, bgcolor=color.rgb(35, 39, 46), text_size=size.small)
+        table.cell(sequenceDash, 0, 1, "ALIGNED", text_color=color.silver, text_size=size.tiny)
+        table.cell(sequenceDash, 1, 1, alignedText, text_color=htfColor, text_size=size.tiny)
+        table.cell(sequenceDash, 0, 2, "REVERSAL", text_color=color.silver, text_size=size.tiny)
+        table.cell(sequenceDash, 1, 2, reversalText, text_color=reversalColor, text_size=size.tiny)
+        table.cell(sequenceDash, 0, 3, "CONTINUE", text_color=color.silver, text_size=size.tiny)
+        table.cell(sequenceDash, 1, 3, continuationText, text_color=continuationColor, text_size=size.tiny)
+        table.cell(sequenceDash, 0, 4, "CRT MODEL", text_color=color.silver, text_size=size.tiny)
+        table.cell(sequenceDash, 1, 4, crtText, text_color=lastCrtDirection == 0 ? color.gray : lastCrtDirection == 1 ? swingLowColor : swingHighColor, text_size=size.tiny)
+        if showSequenceDetails
+            table.cell(sequenceDash, 0, 5, "DOL", text_color=color.silver, text_size=size.tiny)
+            table.cell(sequenceDash, 1, 5, dolText, text_color=manualDOL == "Not selected" ? color.gray : color.white, text_size=size.tiny)
+            table.cell(sequenceDash, 0, 6, "KEY / PSP", text_color=color.silver, text_size=size.tiny)
+            table.cell(sequenceDash, 1, 6, (keyLevelConfluence ? "KEY ✓" : "KEY —") + "  " + (pspContext ? "PSP ✓" : "PSP —"), text_color=keyLevelConfluence and pspContext ? color.rgb(55, 155, 105) : color.gray, text_size=size.tiny)
+            table.cell(sequenceDash, 0, 7, "LTF CHECK", text_color=color.silver, text_size=size.tiny)
+            table.cell(sequenceDash, 1, 7, ltfText, text_color=(brokeSwingHigh or brokeSwingLow) ? color.rgb(55, 155, 105) : color.gray, text_size=size.tiny)
