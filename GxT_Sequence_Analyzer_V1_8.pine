@@ -430,14 +430,10 @@ f_seqFacts18() =>
     bool dispDn = close[1] < open[1] and bodyVal >= atrVal * dispFactor18
     [bullFvg, bearFvg, sweepHi, sweepLo, dispUp, dispDn, open[1], close[1], time[1]]
 
-[d1BullFvg18,d1BearFvg18,d1SweepHi18,d1SweepLo18,d1DispUp18,d1DispDn18,d1Open18,d1Close18,d1Time18] =
-    request.security(syminfo.tickerid, "D", f_seqFacts18(), lookahead=barmerge.lookahead_on)
-[h4BullFvg18,h4BearFvg18,h4SweepHi18,h4SweepLo18,h4DispUp18,h4DispDn18,h4Open18,h4Close18,h4Time18] =
-    request.security(syminfo.tickerid, "240", f_seqFacts18(), lookahead=barmerge.lookahead_on)
-[m30BullFvg18,m30BearFvg18,m30SweepHi18,m30SweepLo18,m30DispUp18,m30DispDn18,m30Open18,m30Close18,m30Time18] =
-    request.security(syminfo.tickerid, "30", f_seqFacts18(), lookahead=barmerge.lookahead_on)
-[m5BullFvg18,m5BearFvg18,m5SweepHi18,m5SweepLo18,m5DispUp18,m5DispDn18,m5Open18,m5Close18,m5Time18] =
-    request.security(syminfo.tickerid, "5", f_seqFacts18(), lookahead=barmerge.lookahead_on)
+[d1BullFvg18,d1BearFvg18,d1SweepHi18,d1SweepLo18,d1DispUp18,d1DispDn18,d1Open18,d1Close18,d1Time18] = request.security(syminfo.tickerid, "D", f_seqFacts18(), lookahead=barmerge.lookahead_on)
+[h4BullFvg18,h4BearFvg18,h4SweepHi18,h4SweepLo18,h4DispUp18,h4DispDn18,h4Open18,h4Close18,h4Time18] = request.security(syminfo.tickerid, "240", f_seqFacts18(), lookahead=barmerge.lookahead_on)
+[m30BullFvg18,m30BearFvg18,m30SweepHi18,m30SweepLo18,m30DispUp18,m30DispDn18,m30Open18,m30Close18,m30Time18] = request.security(syminfo.tickerid, "30", f_seqFacts18(), lookahead=barmerge.lookahead_on)
+[m5BullFvg18,m5BearFvg18,m5SweepHi18,m5SweepLo18,m5DispUp18,m5DispDn18,m5Open18,m5Close18,m5Time18] = request.security(syminfo.tickerid, "5", f_seqFacts18(), lookahead=barmerge.lookahead_on)
 
 int d1Dir18 = d1Close18 > d1Open18 ? 1 : d1Close18 < d1Open18 ? -1 : 0
 int h4Dir18 = h4Close18 > h4Open18 ? 1 : h4Close18 < h4Open18 ? -1 : 0
